@@ -2888,7 +2888,7 @@ body.host-mode .courts { padding-bottom:140px; }
         <span><i class="sp-trust-check" aria-hidden="true">✓</i> No account required</span>
       </div>
       <div class="sp-actions">
-        <button type="button" class="sp-start-btn" onclick="startBookingFromSplash('regular')" aria-label="Book the Main Court at regular hourly rates">
+        <button type="button" class="sp-start-btn" onclick="startBookingFromSplash('regular')" aria-label="Book a court at regular hourly rates">
           <span class="sp-btn-icon" aria-hidden="true">🏓</span>
           <span class="sp-btn-copy"><strong>Book a Court</strong><small>₱200–₱280 per hour</small></span>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -3047,7 +3047,7 @@ body.host-mode .courts { padding-bottom:140px; }
 <!-- COURTS -->
 <div class="sec" id="courts" style="padding-top:24px">
   <div class="sec-hd">
-    <h2 id="courtsHeading">🏟️ BOOK THE MAIN COURT</h2>
+    <h2 id="courtsHeading">🏟️ BOOK A COURT</h2>
     <p id="courtsLead">Choose your date and any available court hours, then continue.</p>
   </div>
   <div class="booking-mode-switch" role="tablist" aria-label="Booking type">
@@ -3066,7 +3066,7 @@ body.host-mode .courts { padding-bottom:140px; }
   <div class="shared-date-entry">
     <div class="shared-date-title">
       <strong>Booking date</strong>
-      <span>Main Court</span>
+      <span>All courts</span>
     </div>
     <div class="shared-date-control">
       <button class="shared-date-nav" type="button" onclick="shiftSharedCourtDate(-1)" aria-label="Previous day">‹</button>
@@ -3110,7 +3110,7 @@ body.host-mode .courts { padding-bottom:140px; }
     <div class="bk-modal-hd">
       <div>
         <div class="bk-modal-court" id="findTimeTitle">Find Available Time</div>
-        <div class="bk-modal-meta" id="findTimeMeta">Search the Main Court for a consecutive available slot.</div>
+        <div class="bk-modal-meta" id="findTimeMeta">Search all courts for a consecutive available slot.</div>
       </div>
       <button class="bk-modal-x" type="button" onclick="closeFindTimeModal()" aria-label="Close">&times;</button>
     </div>
@@ -3535,7 +3535,7 @@ body.host-mode .courts { padding-bottom:140px; }
 <div class="sec">
   <div class="sec-hd"><h2>HOW IT WORKS</h2></div>
   <div class="how">
-    <div class="hc"><div class="hc-ic">🏟️</div><div class="hc-tt">Main Court</div><div class="hc-ds">View the Main Court schedule and current hourly rate.</div></div>
+    <div class="hc"><div class="hc-ic">🏟️</div><div class="hc-tt">Our Courts</div><div class="hc-ds">View each court's schedule and current hourly rate.</div></div>
     <div class="hc"><div class="hc-ic">📅</div><div class="hc-tt">Choose Your Time</div><div class="hc-ds">Select a date and any available time from 6 AM to midnight.</div></div>
     <div class="hc"><div class="hc-ic">📝</div><div class="hc-tt">Fill in Details</div><div class="hc-ds">Enter your contact info and preferred payment method.</div></div>
     <div class="hc"><div class="hc-ic">✅</div><div class="hc-tt">Get Confirmed</div><div class="hc-ds">Receive your booking reference and invoice instantly.</div></div>
@@ -3962,14 +3962,14 @@ function syncBookingModeUi() {
   $('eventModeBtn')?.setAttribute('aria-selected', String(eventMode));
   $('eventPackageInfo')?.classList.toggle('show', eventMode);
   $('eventDetailsFields')?.classList.toggle('show', eventMode);
-  if ($('courtsHeading')) $('courtsHeading').textContent = eventMode ? '🎉 BOOK AN EVENT' : '🏟️ BOOK THE MAIN COURT';
+  if ($('courtsHeading')) $('courtsHeading').textContent = eventMode ? '🎉 BOOK AN EVENT' : '🏟️ BOOK A COURT';
   if ($('courtsLead')) $('courtsLead').textContent = eventMode
     ? 'Tap your event start time. The next three hours are selected automatically.'
     : 'Choose your date and any available court hours, then continue.';
   if ($('findTimeTitle')) $('findTimeTitle').textContent = eventMode ? 'Find Event Hours' : 'Find Available Time';
   if ($('findTimeMeta')) $('findTimeMeta').textContent = eventMode
-    ? 'Search for at least four consecutive hours on the Main Court.'
-    : 'Search the Main Court for a consecutive available slot.';
+    ? 'Search for at least four consecutive hours on any court.'
+    : 'Search all courts for a consecutive available slot.';
   payFull = window.PB_PLATFORM_V1 && _platformBookingAccess
     ? _platformBookingAccess.booking?.fullPaymentOnly === true
     : eventMode || paymentAcceptanceMode === 'full_payment_only';
@@ -5795,7 +5795,7 @@ async function searchAvailableTime() {
     resultsEl.innerHTML = '<div class="ft-note">Please choose today or a future date.</div>';
     return;
   }
-  resultsEl.innerHTML = `<div class="ft-note">Searching the Main Court${isEventBooking() ? ' for event hours' : ''}...</div>`;
+  resultsEl.innerHTML = `<div class="ft-note">Searching all courts${isEventBooking() ? ' for event hours' : ''}...</div>`;
   try {
     const matches = await findAvailableTimeMatches(date, preferredStart, duration);
     const exact = matches.filter(m => m.exact);
@@ -6480,7 +6480,7 @@ async function proceedToBook(courtId = null) {
   if (isEventBooking()) {
     const eventSelection = selections[0];
     if (selections.length !== 1 || eventSelection.slots.length < EVENT_MIN_HOURS || !slotsAreConsecutive(eventSelection.slots)) {
-      toast(`Event bookings require at least ${EVENT_MIN_HOURS} consecutive hours on the Main Court.`, 'err');
+      toast(`Event bookings require at least ${EVENT_MIN_HOURS} consecutive hours on one court.`, 'err');
       return;
     }
   } else if (window.PB_PLATFORM_V1 && (selections.length !== 1 || !slotsAreConsecutive(selections[0].slots))) {
@@ -6993,7 +6993,7 @@ async function renderCourts() {
     courtsGrid.innerHTML = `
       <div class="court-load-state" role="status">
         <div class="court-load-state-icon">&#128274;</div>
-        <strong>Main Court is temporarily unavailable</strong>
+        <strong>Courts are temporarily unavailable</strong>
         <span>No court hours are published right now. The court may be blocked for maintenance; please try again shortly or contact Backyard Pickle.</span>
         <button class="btn btn-g btn-sm" type="button" onclick="DB.clearCache?.(); renderCourts()">Check again</button>
       </div>`;
