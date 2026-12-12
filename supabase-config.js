@@ -2636,7 +2636,9 @@ window.DB = {
       return _pbCached('blockedDates', {}, PB_FAST_CACHE_MS.blockedDates, async () => {
         const records = await this.getBlockedDateRecords();
         return [...new Set(records
-          .filter(row => !row.startsAt && !row.endsAt)
+          // Single-court closures are applied per court through availability;
+          // only venue-wide ones may block the date for every court.
+          .filter(row => !row.courtId && !row.startsAt && !row.endsAt)
           .map(row => row.blockedOn))];
       });
     }

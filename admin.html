@@ -2590,7 +2590,7 @@ tr:hover td { background: var(--bg2); }
       <!-- ADVANCE RESERVED / BLOCKED DATES -->
       <div class="panel" style="max-width:760px">
         <h4>📅 Reserved &amp; Blocked Dates</h4>
-        <p style="color:var(--muted);font-size:.84rem;margin:8px 0 16px">Reserve a whole day or choose exact hours. For a date range, the same hours apply to every selected date.</p>
+        <p style="color:var(--muted);font-size:.84rem;margin:8px 0 16px">Close one court or all courts, for a whole day or exact hours. For a date range, the same hours apply to every selected date.</p>
         <div class="blk-safety-note">Confirmed and active customer bookings are protected. The system will refuse a new reservation if its hours overlap an existing booking.</div>
         <div class="blk-form-grid">
           <div>
@@ -2600,6 +2600,12 @@ tr:hover td { background: var(--bg2); }
           <div>
             <label class="fl">End Date <span style="font-weight:500;color:var(--muted)">(optional)</span></label>
             <input type="date" class="fi" id="newBlkEnd"/>
+          </div>
+          <div style="grid-column:1/-1">
+            <label class="fl" for="newBlkCourt">Court</label>
+            <select class="fi" id="newBlkCourt">
+              <option value="">All courts</option>
+            </select>
           </div>
           <div>
             <label class="fl">Time Coverage</label>
@@ -9974,6 +9980,16 @@ function blockedTimeLabel(record){
   return `${clock(record.startsAt)}–${clock(record.endsAt)}`;
 }
 
+function populateBlockedCourtPicker(courts){
+  const select = $('newBlkCourt');
+  if (!select) return;
+  const previous = select.value;
+  const available = (courts || []).filter(court => court?.id);
+  select.innerHTML = '<option value="">All courts</option>' + available
+    .map(court => `<option value="${esc(String(court.id))}">${esc(court.name)}</option>`).join('');
+  select.value = available.some(court => String(court.id) === previous) ? previous : '';
+}
+
 function blockedRecordsHtml(records, courts = []){
   const courtNames = new Map((courts || []).map(court => [String(court.id), court.name]));
   const upcoming = (records || []).filter(record => record?.blockedOn >= blockedTodayDate());
@@ -10002,6 +10018,7 @@ async function renderBlocked(){
       : DB.getBlockedDates().then(dates => dates.map(date => ({ id:date, blockedOn:date, publicLabel:'Closed' }))),
     DB.getCourts(),
   ]);
+  populateBlockedCourtPicker(courts);
   populateBlockedTimePickers(courts[0]);
   syncBlockedTimeMode();
   $('blkList').innerHTML = blockedRecordsHtml(records, courts);
@@ -10010,6 +10027,8 @@ async function renderBlocked(){
 async function addBlocked(){
   const startDate = $('newBlk')?.value || '';
   const endDate = $('newBlkEnd')?.value || startDate;
+  const courtId = $('newBlkCourt')?.value || null;
+  const courtLabel = courtId ? ($('newBlkCourt').selectedOptions[0]?.textContent || 'One court') : 'All courts';
   const publicLabel = $('newBlkType')?.value || 'Reserved';
   const internalReason = $('newBlkReason')?.value.trim() || '';
   const specificHours = $('newBlkCoverage')?.value === 'specific_hours';
@@ -10034,16 +10053,17 @@ async function addBlocked(){
   const originalText = button?.textContent || 'Reserve Selected Date(s)';
   if (button) { button.disabled = true; button.textContent = 'Saving…'; }
   try {
-    const result = await DB.addBlockedDate({ startDate, endDate, startsAt, endsAt, publicLabel, internalReason });
+    const result = await DB.addBlockedDate({ startDate, endDate, courtId, startsAt, endsAt, publicLabel, internalReason });
     $('newBlk').value = '';
     $('newBlkEnd').value = '';
     $('newBlkReason').value = '';
+    $('newBlkCourt').value = '';
     $('newBlkCoverage').value = 'whole_day';
     syncBlockedEndDate();
     syncBlockedTimeMode();
     await renderBlocked();
     const count = Number(result?.createdCount || rangeDays);
-    toast(`${count} date${count === 1 ? '' : 's'} reserved.`);
+    toast(`${count} date${count === 1 ? '' : 's'} reserved for ${courtLabel}.`);
   } catch (error) {
     console.error('Reserve date failed:', error);
     toast(error?.message || 'The selected dates could not be reserved.', 'err');
