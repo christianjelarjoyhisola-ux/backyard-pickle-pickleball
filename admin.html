@@ -4060,6 +4060,10 @@ function canRestoreConfirmBooking(b){
     Number.isFinite(startMs) && startMs > Date.now()
   );
 }
+// Still pending after the review deadline: the court time is held, not released.
+function reviewWindowElapsed(b){
+  return String(b?.status || '').toLowerCase() === 'pending' && canRestoreConfirmBooking(b);
+}
 function canRestoreAccidentalCancellation(b){
   const role = String(sess?.role || '').toLowerCase();
   const endMs = b?.endsAt ? new Date(b.endsAt).getTime() : NaN;
@@ -4079,7 +4083,7 @@ function bookingActionsHtml(b, canDelete){
     const canArchive = canDelete && ['cancelled', 'forfeited', 'completed'].includes(String(b.status || '').toLowerCase());
     return `${bookingDetailsButton(b)}
       ${canRestoreAccidentalCancellation(b) ? `<button class="btn btn-p btn-sm" style="font-weight:800" title="Restore a future or ongoing booking only if every original slot is still free" onclick="restoreAccidentalCancellation('${jsArg(actionRef)}',this)">Restore booking</button>` : ''}
-      ${canRestoreConfirmBooking(b) ? `<button class="btn btn-p btn-sm" style="font-weight:800" title="Restore the original court time if it is still available, then confirm payment" onclick="openVerifyModal('${jsArg(actionRef)}')">♻️ Restore &amp; Confirm</button>` : ''}
+      ${canRestoreConfirmBooking(b) ? `<button class="btn btn-p btn-sm" style="font-weight:800" title="${reviewWindowElapsed(b) ? 'Check the receipt, then confirm payment' : 'Restore the original court time if it is still available, then confirm payment'}" onclick="openVerifyModal('${jsArg(actionRef)}')">${reviewWindowElapsed(b) ? '✅ Review &amp; Confirm' : '♻️ Restore &amp; Confirm'}</button>` : ''}
       ${canLateConfirmBooking(b) ? `<button class="btn btn-p btn-sm" style="font-weight:800" title="Owner review for a booking that has started or ended" onclick="openVerifyModal('${jsArg(actionRef)}')">✅ Review &amp; Confirm</button>` : ''}
       ${canRescheduleBooking(b) ? `<button class="btn btn-sm" style="background:rgba(74,154,220,.12);color:#3f7fb7;border:1px solid rgba(74,154,220,.3);font-weight:700" onclick="openRescheduleModal('${jsArg(actionRef)}')">Reschedule</button>` : ''}
       ${b.status==='confirmed' && b.email ? `<button class="btn btn-sm" style="background:rgba(var(--green-rgb),.12);color:var(--green);border:1px solid rgba(var(--green-rgb),.3)" onclick="resendConfirmationEmail('${jsArg(actionRef)}')">Resend Email</button>` : ''}
@@ -5505,7 +5509,7 @@ async function openVerifyModal(ref, { returnFocus = null } = {}) {
   const b = await getBookingGroupByRef(ref);
   if (!b) { toast('Booking not found.', 'err'); return; }
   const lateConfirmation = canLateConfirmBooking(b);
-  const restoreConfirmation = canRestoreConfirmBooking(b);
+  const restoreConfirmation = canRestoreConfirmBooking(b) && !reviewWindowElapsed(b);
   const latePhase = lateConfirmation ? lateConfirmationPhase(b) : '';
   $('verifyPaymentTitle').textContent = restoreConfirmation
     ? '♻️ RESTORE & CONFIRM BOOKING'
@@ -5662,17 +5666,16 @@ async function verifyAndConfirm() {
       return;
     }
     if (canRestoreConfirmBooking(bkForPay)) {
-      if (!canRestoreConfirmBooking(bkForPay)) {
-        toast('Only a System Owner or Court Owner can restore this future expired booking.', 'err');
-        return;
-      }
-      if (!confirm(`Restore and confirm booking ${bkForPay.displayRef || bkForPay.ref}? This will reserve the original court time again only if every slot is still available.`)) return;
+      const elapsedReview = reviewWindowElapsed(bkForPay);
+      if (!elapsedReview && !confirm(`Restore and confirm booking ${bkForPay.displayRef || bkForPay.ref}? This will reserve the original court time again only if every slot is still available.`)) return;
       await DB.restoreExpiredPayment(
         ref,
-        'Receipt confirmed by an owner after the payment-review deadline; original court time restored.'
+        elapsedReview
+          ? 'Receipt confirmed by an owner after the payment-review deadline.'
+          : 'Receipt confirmed by an owner after the payment-review deadline; original court time restored.'
       );
       closeVerifyModal();
-      toast('Booking restored, payment confirmed, and original court time reserved.');
+      toast(elapsedReview ? 'Payment verified & booking confirmed!' : 'Booking restored, payment confirmed, and original court time reserved.');
       await renderBookings();
       if (_curSection === 'payreview') await renderPaymentReview();
       renderDash();

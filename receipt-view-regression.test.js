@@ -48,12 +48,14 @@ test('confirmation rechecks expiry after opening the modal and prevents concurre
       startsAt: new Date(Date.now() + 86400000).toISOString(),
       expiresAt: new Date(Date.now() - 60000).toISOString(),
     }),
-    isDigitalPayment: () => true, confirm: () => true,
+    isDigitalPayment: () => true,
+    confirm: () => { throw new Error('A held booking must confirm in one click'); },
     DB: { restoreExpiredPayment: async () => { restoreCount++; await pending; } },
     closeVerifyModal() {}, toast() {}, renderBookings: async () => {},
     renderDash() {}, _curSection: 'bookings',
   });
   vm.runInContext(reviewFunction('canRestoreConfirmBooking'), context);
+  vm.runInContext(reviewFunction('reviewWindowElapsed'), context);
   vm.runInContext('async ' + reviewFunction('verifyAndConfirm'), context);
   const first = context.verifyAndConfirm();
   await context.verifyAndConfirm();
